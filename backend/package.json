@@ -1,0 +1,25 @@
+{
+  "name": "autobuild-ai-pro-backend",
+  "version": "11.0.0",
+  "description": "AutoBuild AI Pro backend - AI full-stack software generator",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "dev": "nodemon server.js",
+    "check": "node -c server.js"
+  },
+  "dependencies": {
+    "adm-zip": "latest",
+    "axios": "latest",
+    "cors": "latest",
+    "dotenv": "latest",
+    "express": "latest",
+    "fs-extra": "latest"
+  },
+  "devDependencies": {
+    "nodemon": "latest"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}
