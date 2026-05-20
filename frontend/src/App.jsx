@@ -22,8 +22,7 @@ import {
   Wand2,
   Zap
 } from "lucide-react";
-
-const API_URL = "http://localhost:5000";
+import { apiDelete, apiDownloadUrl, apiGet, apiPath, apiPost } from "./api";
 
 const templates = [
   { value: "auto", label: "Universal Auto Detect" },
@@ -136,28 +135,36 @@ function App() {
     return sizes.find((item) => item.value === size)?.label || "Huge Pro App";
   }, [size]);
 
+  function addLog(text) {
+    setLogLines((prev) => {
+      const next = [`${new Date().toLocaleTimeString()} — ${text}`, ...prev];
+      return next.slice(0, 12);
+    });
+  }
+
   async function checkBackend() {
     try {
-      const res = await fetch(API_URL + "/api/health");
-      const data = await res.json();
+      const data = await apiGet("/api/health");
       setBackendStatus(data.message || "Backend connected");
       setBackendVersion(data.version || "-");
+      addLog("Backend connected successfully.");
     } catch (error) {
       setBackendStatus("Backend not connected");
       setBackendVersion("-");
+      addLog("Backend check failed: " + error.message);
     }
   }
 
   async function loadProjects() {
     try {
-      const res = await fetch(API_URL + "/api/projects");
-      const data = await res.json();
+      const data = await apiGet("/api/projects");
 
       if (data.success) {
         setProjects(data.projects || []);
       }
     } catch (error) {
       setProjects([]);
+      addLog("Projects loading failed: " + error.message);
     }
   }
 
@@ -165,13 +172,6 @@ function App() {
     checkBackend();
     loadProjects();
   }, []);
-
-  function addLog(text) {
-    setLogLines((prev) => {
-      const next = [`${new Date().toLocaleTimeString()} — ${text}`, ...prev];
-      return next.slice(0, 12);
-    });
-  }
 
   function applyPreset(preset) {
     setIdea(preset.idea);
@@ -195,25 +195,17 @@ function App() {
     addLog("Creating database fields...");
     addLog("Generating pro frontend...");
     addLog("Generating pro backend...");
-    addLog("Creating persistent JSON database...");
-    addLog("Creating START_APP.bat launcher...");
+    addLog("Creating persistent database...");
+    addLog("Creating launcher files...");
     addLog("Creating ZIP export...");
 
     try {
-      const res = await fetch(API_URL + "/api/generate-project", {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json"
-        },
-        body: JSON.stringify({
-          idea,
-          template,
-          size,
-          projectName
-        })
+      const data = await apiPost("/api/generate-project", {
+        idea,
+        template,
+        size,
+        projectName
       });
-
-      const data = await res.json();
 
       if (!data.success) {
         addLog("Generation failed: " + (data.error || "Unknown error"));
@@ -224,7 +216,10 @@ function App() {
       setActiveProject(data.project);
       addLog("Universal pro app generated successfully.");
       addLog("Download ZIP is ready.");
-      addLog("Generated app will run on http://localhost:5174");
+
+      if (data.project?.previewUrl) {
+        addLog("Generated preview URL: " + data.project.previewUrl);
+      }
 
       await loadProjects();
     } catch (error) {
@@ -238,7 +233,7 @@ function App() {
     if (!project?.downloadUrl) return;
 
     const link = document.createElement("a");
-    link.href = API_URL + project.downloadUrl;
+    link.href = apiDownloadUrl(project.downloadUrl);
     link.download = project.id + ".zip";
     document.body.appendChild(link);
     link.click();
@@ -261,11 +256,7 @@ function App() {
     addLog("Regenerating project: " + project.appName);
 
     try {
-      const res = await fetch(API_URL + "/api/projects/" + project.id + "/regenerate", {
-        method: "POST"
-      });
-
-      const data = await res.json();
+      const data = await apiPost("/api/projects/" + project.id + "/regenerate", {});
 
       if (data.success) {
         setActiveProject(data.project);
@@ -286,11 +277,7 @@ function App() {
     if (!ok) return;
 
     try {
-      const res = await fetch(API_URL + "/api/projects/" + project.id, {
-        method: "DELETE"
-      });
-
-      const data = await res.json();
+      const data = await apiDelete("/api/projects/" + project.id);
 
       if (data.success) {
         addLog("Project deleted: " + project.appName);
@@ -363,8 +350,8 @@ function App() {
             <h2>Build pro admin apps from almost any business idea.</h2>
 
             <p className="hero-text">
-              AutoBuild AI Pro now creates dynamic modules, database fields,
-              CRUD pages, persistent JSON storage, database export, settings,
+              AutoBuild AI Pro creates dynamic modules, database fields,
+              CRUD pages, persistent storage, database export, settings,
               documentation, ZIP package, and one-click launcher.
             </p>
 
@@ -489,8 +476,8 @@ function App() {
                 <strong>{sizeLabel}</strong>
               </div>
               <div>
-                <span>Generated App</span>
-                <strong>localhost:5174</strong>
+                <span>API Route</span>
+                <strong>{apiPath("/api/health")}</strong>
               </div>
             </div>
 
@@ -581,7 +568,7 @@ function App() {
                 <Database size={22} />
               </div>
               <h4>Persistent Database</h4>
-              <p>Local JSON database that saves records even after app restart, plus SQL schema for future upgrade.</p>
+              <p>Local database storage for generated business apps, with schema and export support.</p>
             </div>
 
             <div className="architect-card">
@@ -601,6 +588,8 @@ function App() {
 
             <pre>{`generated_project/
 ├── START_APP.bat
+├── START_WEB_APP.bat
+├── START_DESKTOP_APP.bat
 ├── frontend/
 │   ├── package.json
 │   └── src/
@@ -610,7 +599,9 @@ function App() {
 │   ├── server.js
 │   ├── package.json
 │   └── data/
-│       └── database.json
+├── desktop/
+│   ├── package.json
+│   └── main.js
 ├── database/
 │   └── schema.sql
 ├── README.md
@@ -655,7 +646,7 @@ function App() {
                       <span>{project.template}</span>
                       <span>{project.size}</span>
                       <span>CRUD</span>
-                      <span>JSON DB</span>
+                      <span>Database</span>
                       <span>ZIP Ready</span>
                     </div>
                   </div>
