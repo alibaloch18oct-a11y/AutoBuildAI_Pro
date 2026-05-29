@@ -1,44 +1,58 @@
-const RAW_API_URL = import.meta.env.VITE_API_URL || "";
+const isLocalhost =
+  window.location.hostname === "localhost" ||
+  window.location.hostname === "127.0.0.1";
 
-export const API_URL = RAW_API_URL.replace(/\/$/, "");
+const envApiUrl = import.meta.env.VITE_API_URL || "";
+
+export const API_URL = (
+  envApiUrl ||
+  (isLocalhost ? "http://localhost:5000" : "")
+).replace(/\/$/, "");
 
 export function apiPath(path) {
   const cleanPath = path.startsWith("/") ? path : "/" + path;
 
-  // If VITE_API_URL exists, use it.
-  // If empty, use Vercel proxy: /api/...
+  // Local laptop: http://localhost:5000/api/...
+  // Vercel: /api/... through vercel.json proxy
   return API_URL ? API_URL + cleanPath : cleanPath;
 }
 
 async function parseResponse(response) {
+  const text = await response.text();
+
   let data = null;
 
   try {
-    data = await response.json();
+    data = text ? JSON.parse(text) : null;
   } catch {
-    data = null;
+    throw new Error("API did not return JSON. Response was: " + text.slice(0, 250));
   }
 
   if (!response.ok) {
-    const message =
+    throw new Error(
       data?.details ||
-      data?.error ||
-      data?.message ||
-      `Request failed with status ${response.status}`;
-
-    throw new Error(message);
+        data?.error ||
+        data?.message ||
+        `Request failed with status ${response.status}`
+    );
   }
 
   return data;
 }
 
 export async function apiGet(path) {
-  const response = await fetch(apiPath(path));
+  const url = apiPath(path);
+  console.log("GET:", url);
+
+  const response = await fetch(url);
   return parseResponse(response);
 }
 
 export async function apiPost(path, body) {
-  const response = await fetch(apiPath(path), {
+  const url = apiPath(path);
+  console.log("POST:", url);
+
+  const response = await fetch(url, {
     method: "POST",
     headers: {
       "Content-Type": "application/json"
@@ -50,7 +64,10 @@ export async function apiPost(path, body) {
 }
 
 export async function apiDelete(path) {
-  const response = await fetch(apiPath(path), {
+  const url = apiPath(path);
+  console.log("DELETE:", url);
+
+  const response = await fetch(url, {
     method: "DELETE"
   });
 
